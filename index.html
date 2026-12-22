@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Camera">
+<meta name="theme-color" content="#000000">
+<title>Camera</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{height:100%;background:#000;color:#fff;font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+#top{height:calc(env(safe-area-inset-top) + 52px);padding:env(safe-area-inset-top) 16px 0;display:flex;align-items:center;justify-content:space-between;background:#000;position:relative;z-index:3}
+.ib{width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:none;border:0;color:#fff}
+#timer{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;font:500 17px/1 -apple-system,system-ui;font-variant-numeric:tabular-nums;padding:5px 8px;border-radius:6px;letter-spacing:.3px}
+#timer.rec{background:#ff3b30}
+#hd{font:600 12px/1 -apple-system,system-ui;letter-spacing:.2px;color:#fff;opacity:.95;white-space:nowrap}
+#vf{flex:1;position:relative;overflow:hidden;background:#111}
+#vf img,#vf video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#vf .hide{display:none}
+#ph{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,#2a2a2a,#0b0b0b 70%);filter:blur(2px)}
+#focus{position:absolute;width:76px;height:76px;border:1.5px solid #ffd60a;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;transform:scale(1.4)}
+#focus.on{opacity:1;transform:scale(1)}
+#zoom{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:6px;padding:4px;border-radius:22px;background:rgba(0,0,0,.28);z-index:2}
+#zoom button{width:30px;height:30px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font:600 11px/1 -apple-system,system-ui}
+#zoom button.on{width:36px;height:36px;margin:-3px 0;color:#ffd60a;font-size:13px}
+#bottom{background:#000;padding:10px 0 calc(env(safe-area-inset-bottom) + 22px)}
+#modes{display:flex;justify-content:center;gap:22px;font:600 13px/1 -apple-system,system-ui;letter-spacing:.6px;color:#fff;height:28px;align-items:center;white-space:nowrap;transition:transform .25s}
+#modes span{cursor:pointer}
+#modes .on{color:#ffd60a}
+#ctrl{display:flex;align-items:center;justify-content:space-between;padding:14px 30px 0}
+#thumb{width:48px;height:48px;border-radius:6px;background:#2c2c2e center/cover no-repeat;border:0}
+#shutter{width:76px;height:76px;border-radius:50%;border:4.5px solid #fff;background:none;display:grid;place-items:center;padding:0}
+#dot{width:62px;height:62px;border-radius:50%;background:#ff3b30;transition:all .22s ease}
+#shutter.photo #dot{background:#fff}
+#shutter.rec #dot{width:30px;height:30px;border-radius:7px}
+#flip{width:48px;height:48px;border-radius:50%;background:#2c2c2e;border:0;display:grid;place-items:center;color:#fff}
+#flash{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .08s}
+/* settings */
+#set{position:fixed;inset:0;background:#1c1c1e;z-index:10;display:none;flex-direction:column;padding:calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 18px);overflow:auto;-webkit-user-select:text;user-select:text}
+#set.on{display:flex}
+#set h1{font:700 28px/1.1 -apple-system,system-ui;margin-bottom:6px}
+#set p{color:#a1a1a6;font-size:15px;line-height:1.4;margin-bottom:18px}
+.card{background:#2c2c2e;border-radius:12px;padding:14px;margin-bottom:14px}
+.card b{display:block;font-size:16px;margin-bottom:4px}
+.card small{display:block;color:#a1a1a6;font-size:13px;margin-bottom:10px}
+.card label{display:inline-block;background:#0a84ff;color:#fff;padding:10px 14px;border-radius:9px;font-size:16px;font-weight:600}
+.card input[type=file]{display:none}
+.card .st{display:block;margin-top:8px;font-size:13px;color:#30d158}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:16px}
+.row select{font-size:16px;background:#3a3a3c;color:#fff;border:0;border-radius:8px;padding:8px}
+#done{margin-top:auto;background:#fff;color:#000;border:0;border-radius:12px;padding:15px;font:600 17px/1 -apple-system,system-ui}
+#clr{background:none;border:0;color:#ff453a;font-size:15px;padding:12px;margin-top:4px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <button class="ib" id="fl" aria-label="Flash"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6"><circle cx="12" cy="12" r="10.2"/><path d="M13 5.5 8.5 13h3.2l-1 5.5 4.8-7.6h-3.3z" fill="#fff" stroke="none"/><path d="M5 5l14 14" stroke-width="1.6"/></svg></button>
+    <div id="timer">00:00:00</div>
+    <div id="hd">HD · 30</div>
+  </div>
+  <div id="vf">
+    <div id="ph"></div>
+    <img id="pimg" class="hide" alt="">
+    <video id="pvid" class="hide" muted loop playsinline webkit-playsinline preload="auto"></video>
+    <video id="rvid" class="hide" playsinline webkit-playsinline preload="auto"></video>
+    <div id="focus"></div>
+    <div id="zoom"><button>.5</button><button class="on">1×</button><button>2</button><button>3</button></div>
+  </div>
+  <div id="bottom">
+    <div id="modes"><span>TIME-LAPSE</span><span>SLO-MO</span><span>CINEMATIC</span><span class="on">VIDEO</span><span>PHOTO</span><span>PORTRAIT</span><span>PANO</span></div>
+    <div id="ctrl">
+      <button id="thumb" aria-label="Last photo"></button>
+      <button id="shutter" aria-label="Record"><div id="dot"></div></button>
+      <button id="flip" aria-label="Switch camera"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5a7.6 7.6 0 0 1 13.4-3.6"/><path d="M18.4 3.6v3.6h-3.6"/><path d="M19.5 13.5a7.6 7.6 0 0 1-13.4 3.6"/><path d="M5.6 20.4v-3.6h3.6"/></svg></button>
+    </div>
+  </div>
+</div>
+<div id="flash"></div>
+
+<div id="set">
+  <h1>Setup</h1>
+  <p>Pick what the camera shows. Settings are saved on this phone. To come back here later, press and hold the little photo square (bottom left) for 1 second.</p>
+  <div class="card">
+    <b>1. Camera view (before recording)</b>
+    <small>A photo or video that looks like the live camera. A video loops silently.</small>
+    <label>Choose photo or video<input type="file" id="fPrev" accept="image/*,video/*"></label>
+    <span class="st" id="sPrev"></span>
+  </div>
+  <div class="card">
+    <b>2. Video that plays when you hit record</b>
+    <small>Plays with sound inside the camera view. If you skip this, the camera view (if it is a video) plays instead.</small>
+    <label>Choose video<input type="file" id="fPlay" accept="video/*"></label>
+    <span class="st" id="sPlay"></span>
+  </div>
+  <div class="card">
+    <div class="row"><span>Start delay after tapping record</span>
+      <select id="delay"><option value="0">None</option><option value="500">0.5 s</option><option value="1000">1 s</option><option value="2000">2 s</option><option value="3000">3 s</option></select></div>
+  </div>
+  <button id="done">Open camera</button>
+  <button id="clr">Remove saved photo/video</button>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const pimg = $('pimg'), pvid = $('pvid'), rvid = $('rvid'), ph = $('ph');
+let recording = false, t0 = 0, tick = null, startT = null, mode = 'VIDEO';
+const urls = {};
+
+/* ---------- storage (IndexedDB) ---------- */
+let dbp = null;
+function db() {
+  if (!dbp) dbp = new Promise((res, rej) => {
+    const r = indexedDB.open('fakecam', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  return dbp;
+}
+async function put(k, v) { try { const d = await db(); await new Promise((res, rej) => { const tx = d.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); } catch (e) { console.log('save failed', e); } }
+async function get(k) { try { const d = await db(); return await new Promise((res, rej) => { const q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); } catch (e) { return undefined; } }
+async function del(k) { try { const d = await db(); d.transaction('kv', 'readwrite').objectStore('kv').delete(k); } catch (e) {} }
+
+/* ---------- apply media ---------- */
+function url(k, blob) { if (urls[k]) URL.revokeObjectURL(urls[k]); return urls[k] = URL.createObjectURL(blob); }
+function setPreview(blob) {
+  pimg.classList.add('hide'); pvid.classList.add('hide'); ph.classList.remove('hide');
+  if (!blob) { $('sPrev').textContent = ''; return; }
+  const u = url('p', blob);
+  if (blob.type.startsWith('video')) { pvid.src = u; pvid.classList.remove('hide'); pvid.play().catch(() => {}); }
+  else { pimg.src = u; pimg.classList.remove('hide'); }
+  ph.classList.add('hide');
+  $('sPrev').textContent = '✓ ' + (blob.name || (blob.type.startsWith('video') ? 'video' : 'photo')) + ' saved';
+}
+let playBlob = null, prevBlob = null;
+function setPlay(blob) {
+  playBlob = blob || null;
+  $('sPlay').textContent = blob ? '✓ ' + (blob.name || 'video') + ' saved' : '';
+  if (blob) rvid.src = url('r', blob);
+}
+
+$('fPrev').onchange = async e => { const f = e.target.files[0]; if (!f) return; prevBlob = f; setPreview(f); await put('prev', f); };
+$('fPlay').onchange = async e => { const f = e.target.files[0]; if (!f) return; setPlay(f); await put('play', f); };
+$('delay').onchange = e => { try { localStorage.fakecamDelay = e.target.value; } catch (x) {} };
+$('done').onclick = () => { $('set').classList.remove('on'); if (!pvid.classList.contains('hide')) pvid.play().catch(() => {}); };
+$('clr').onclick = async () => { await del('prev'); await del('play'); prevBlob = null; setPreview(null); setPlay(null); rvid.removeAttribute('src'); $('thumb').style.backgroundImage = ''; };
+
+/* ---------- recording ---------- */
+const fmt = ms => { const s = Math.floor(ms / 1000); return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(n => String(n).padStart(2, '0')).join(':'); };
+function snapThumb(v) {
+  try {
+    const c = document.createElement('canvas'); c.width = 120; c.height = 120;
+    const x = c.getContext('2d'), w = v.videoWidth || v.naturalWidth, h = v.videoHeight || v.naturalHeight;
+    if (!w) return; const s = Math.min(w, h);
+    x.drawImage(v, (w - s) / 2, (h - s) / 2, s, s, 0, 0, 120, 120);
+    $('thumb').style.backgroundImage = 'url(' + c.toDataURL('image/jpeg', .8) + ')';
+  } catch (e) {}
+}
+function startRec() {
+  recording = true;
+  $('shutter').classList.add('rec'); $('timer').classList.add('rec');
+  $('modes').style.visibility = 'hidden'; $('zoom').style.visibility = 'hidden';
+  t0 = Date.now(); $('timer').textContent = '00:00:00';
+  tick = setInterval(() => $('timer').textContent = fmt(Date.now() - t0), 250);
+  const d = +$('delay').value || 0;
+  // unlock playback inside the tap so iOS allows sound later
+  const target = playBlob ? rvid : (!pvid.classList.contains('hide') ? pvid : null);
+  if (!target) return;
+  if (target === rvid) { rvid.currentTime = 0; rvid.muted = false; rvid.play().then(() => { if (d) { rvid.pause(); } }).catch(() => {}); }
+  startT = setTimeout(() => {
+    if (!recording) return;
+    if (target === rvid) {
+      rvid.classList.remove('hide'); rvid.currentTime = 0; rvid.play().catch(() => {});
+    } else { pvid.loop = false; pvid.currentTime = 0; pvid.muted = false; pvid.play().catch(() => {}); }
+  }, d);
+  if (!d && target === rvid) rvid.classList.remove('hide');
+}
+function stopRec() {
+  recording = false; clearInterval(tick); clearTimeout(startT);
+  $('shutter').classList.remove('rec'); $('timer').classList.remove('rec');
+  $('timer').textContent = '00:00:00';
+  $('modes').style.visibility = ''; $('zoom').style.visibility = '';
+  const v = !rvid.classList.contains('hide') ? rvid : !pimg.classList.contains('hide') ? pimg : pvid;
+  snapThumb(v);
+  rvid.pause(); rvid.classList.add('hide');
+  pvid.muted = true; pvid.loop = true; if (!pvid.classList.contains('hide')) pvid.play().catch(() => {});
+}
+rvid.onended = () => { if (recording) stopRec(); };
+pvid.onended = () => { if (recording && !playBlob) stopRec(); };
+
+$('shutter').onclick = () => {
+  if (mode === 'PHOTO' || mode === 'PORTRAIT' || mode === 'PANO') {
+    const f = $('flash'); f.style.opacity = 1; setTimeout(() => f.style.opacity = 0, 90);
+    snapThumb(!pimg.classList.contains('hide') ? pimg : pvid); return;
+  }
+  recording ? stopRec() : startRec();
+};
+
+/* ---------- modes, zoom, focus ---------- */
+const modeEls = [...document.querySelectorAll('#modes span')];
+function center(el) {
+  const m = $('modes'); const mid = el.offsetLeft + el.offsetWidth / 2;
+  m.style.transform = 'translateX(' + (m.offsetWidth / 2 - mid) + 'px)';
+}
+function setMode(el) {
+  if (recording) return;
+  modeEls.forEach(e => e.classList.toggle('on', e === el)); mode = el.textContent;
+  center(el);
+  const photo = ['PHOTO', 'PORTRAIT', 'PANO'].includes(mode);
+  $('shutter').classList.toggle('photo', photo);
+  $('timer').style.visibility = photo ? 'hidden' : '';
+  $('hd').style.visibility = photo ? 'hidden' : '';
+}
+modeEls.forEach(el => el.onclick = () => setMode(el));
+let sx = null;
+$('bottom').addEventListener('touchstart', e => sx = e.touches[0].clientX, { passive: true });
+$('bottom').addEventListener('touchend', e => {
+  if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null;
+  if (Math.abs(dx) < 40) return; const i = modeEls.findIndex(m => m.classList.contains('on'));
+  const n = modeEls[Math.max(0, Math.min(modeEls.length - 1, i + (dx < 0 ? 1 : -1)))]; setMode(n);
+});
+document.querySelectorAll('#zoom button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#zoom button').forEach(x => { x.classList.remove('on'); x.textContent = x.textContent.replace('×', ''); });
+  b.classList.add('on'); b.textContent += '×';
+  const z = { '.5': 1, '1': 1, '2': 1.35, '3': 1.7 }[b.textContent.replace('×', '')] || 1;
+  [pimg, pvid, rvid].forEach(m => m.style.transform = 'scale(' + z + ')');
+});
+$('vf').addEventListener('click', e => {
+  if (e.target.closest('#zoom')) return;
+  const r = $('vf').getBoundingClientRect(), f = $('focus');
+  f.style.left = (e.clientX - r.left - 38) + 'px'; f.style.top = (e.clientY - r.top - 38) + 'px';
+  f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+  clearTimeout(f._t); f._t = setTimeout(() => f.classList.remove('on'), 1200);
+});
+
+/* ---------- hidden settings: hold thumbnail 1s ---------- */
+let hold = null;
+const th = $('thumb');
+th.addEventListener('touchstart', () => hold = setTimeout(() => { if (!recording) $('set').classList.add('on'); }, 900), { passive: true });
+th.addEventListener('touchend', () => clearTimeout(hold));
+th.addEventListener('mousedown', () => hold = setTimeout(() => { if (!recording) $('set').classList.add('on'); }, 900));
+th.addEventListener('mouseup', () => clearTimeout(hold));
+th.addEventListener('contextmenu', e => e.preventDefault());
+
+/* ---------- boot ---------- */
+(async () => {
+  try { if (localStorage.fakecamDelay) $('delay').value = localStorage.fakecamDelay; } catch (e) {}
+  prevBlob = await get('prev'); const pb = await get('play');
+  if (prevBlob) setPreview(prevBlob);
+  if (pb) setPlay(pb);
+  setMode(modeEls.find(m => m.classList.contains('on')));
+  if (!prevBlob && !pb) $('set').classList.add('on');
+})();
+addEventListener('resize', () => center(modeEls.find(m => m.classList.contains('on'))));
+document.addEventListener('gesturestart', e => e.preventDefault());
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+}
+</script>
+</body>
+</html>
